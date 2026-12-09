@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ReelGuard</string>
+    <string name="app_tagline">Local-only Reels shield for Instagram &amp; Facebook</string>
+
+    <!-- Accessibility Service Metadata -->
+    <string name="accessibility_service_summary">Blocks Reels tabs, fullscreen Reels, and suggested short-video shelves in Instagram &amp; Facebook.</string>
+    <string name="accessibility_service_description">ReelGuard runs 100% locally with zero internet permission. It detects and masks Reels tabs, pivots feeds to Following/Feeds, and filters suggested Reels strictly inside Instagram, Facebook, and Facebook Lite.</string>
+
+    <!-- Bottom / Rail Navigation -->
+    <string name="nav_shield">Shield</string>
+    <string name="nav_rules">Rules</string>
+    <string name="nav_tuning">Tuning</string>
+
+    <!-- Hero Status & Setup -->
+    <string name="status_service_active">Protection Active</string>
+    <string name="status_service_paused">Protection Paused</string>
+    <string name="status_service_setup_needed">Enable ReelGuard Service</string>
+    <string name="status_subtitle_active">Silently shielding Instagram, Facebook, and Facebook Lite in real time.</string>
+    <string name="status_subtitle_paused">Service is connected, but Master Protection is switched off.</string>
+    <string name="status_subtitle_setup">Turn on ReelGuard in Android Accessibility Settings to block Reels directly inside the official apps.</string>
+    <string name="status_local_badge">OFFLINE · ZERO TRACKING</string>
+    <string name="status_items_blocked">Blocked</string>
+    <string name="status_reset_counter">Reset</string>
+    <string name="status_open_accessibility">Open Accessibility Settings</string>
+    <string name="status_open_app_info">App Info (Android 13+)</string>
+    <string name="status_restricted_guide_title">Android 13+ Restricted Settings Tip</string>
+    <string name="status_restricted_guide_body">If ReelGuard is greyed out in Accessibility Settings: tap App Info above → tap the ⋮ menu (top-right) → Allow restricted settings, then return to Accessibility Settings.</string>
+    <string name="status_guarded_apps_title">Protected Apps</string>
+    <string name="status_app_installed">Installed</string>
+    <string name="status_app_not_found">Not installed</string>
+
+    <!-- Master Protection & Presets -->
+    <string name="master_protection_title">Master Protection</string>
+    <string name="master_protection_subtitle">Pause or resume all active overlays, auto-pivots, and filters</string>
+
+    <string name="presets_section_title">Quick Presets</string>
+    <string name="preset_friend_safe_title">Friend-Safe</string>
+    <string name="preset_friend_safe_desc">Blocks Reels tabs, Explore &amp; strangers; keeps friends, DMs &amp; joined groups</string>
+    <string name="preset_strict_title">Strict Zero</string>
+    <string name="preset_strict_desc">Hides ALL homepage Reels including friends &amp; closes every Reels player</string>
+    <string name="preset_light_title">Light Guard</string>
+    <string name="preset_light_desc">Masks Reels tabs &amp; pivots to Following/Feeds without scrolling home cards</string>
+
+    <!-- Active Config Summary -->
+    <string name="summary_section_title">Active Engine Profile</string>
+    <string name="summary_mask_label">Tab Mask</string>
+    <string name="summary_inline_label">Inline Filter</string>
+    <string name="summary_dm_grace_label">DM Grace</string>
+    <string name="summary_dm_grace_on">12s Window</string>
+    <string name="summary_dm_grace_off">Disabled</string>
+
+    <!-- Rules Tab -->
+    <string name="rules_platform_instagram">Instagram</string>
+    <string name="rules_platform_facebook">Facebook</string>
+    <string name="rules_group_navigation">Navigation &amp; Startup</string>
+    <string name="rules_group_player">Reels Player Safety-Net</string>
+    <string name="rules_group_feed">Homepage Feed Filtering</string>
+
+    <!-- Instagram Controls -->
+    <string name="ig_mask_reels_tab">Mask Reels Tab</string>
+    <string name="ig_mask_reels_tab_desc">Pin a theme-aware overlay over the Reels tab in Instagram\'s nav bar</string>
+    <string name="ig_auto_pivot_following">Auto-Pivot to Following</string>
+    <string name="ig_auto_pivot_following_desc">On app launch, show a brief curtain, tap Instagram logo, and select Following</string>
+    <string name="ig_block_explore_tab">Block Explore Tab</string>
+    <string name="ig_block_explore_tab_desc">Redirect away from the Explore grid back to your Home feed</string>
+    <string name="ig_safety_net_reels_tab">Safety-Net Block Reels Tab</string>
+    <string name="ig_safety_net_reels_tab_desc">Immediately click Home or Back if the Reels tab ever becomes selected</string>
+    <string name="ig_block_fullscreen_reels">Block Fullscreen Reels</string>
+    <string name="ig_block_fullscreen_reels_desc">Detect and exit fullscreen Reels players (clips_viewer_view_pager)</string>
+    <string name="ig_allow_reels_from_dms">Allow Reels from DMs (12s Grace)</string>
+    <string name="ig_allow_reels_from_dms_desc">Permit Reels opened directly from Instagram chat threads for 12 seconds</string>
+    <string name="ig_block_non_friend_home_reels">Block Non-Friend Homepage Reels</string>
+    <string name="ig_block_non_friend_home_reels_desc">Filter inline Reels from accounts showing Follow or Suggested banners</string>
+    <string name="ig_hide_all_home_reels">Hide ALL Homepage Reels</string>
+    <string name="ig_hide_all_home_reels_desc">Strict mode: filter every homepage Reel including friends you follow</string>
+
+    <!-- Facebook Controls -->
+    <string name="fb_mask_reels_tab">Mask Reels / Video Tab</string>
+    <string name="fb_mask_reels_tab_desc">Pin a theme-aware overlay over the Video / Reels tab in Facebook\'s nav bar</string>
+    <string name="fb_auto_pivot_feeds">Auto-Pivot to Feeds</string>
+    <string name="fb_auto_pivot_feeds_desc">Automatically click the chronological Feeds tab once per Facebook session</string>
+    <string name="fb_safety_net_reels_tab">Safety-Net Block Reels / Video Tab</string>
+    <string name="fb_safety_net_reels_tab_desc">Return to Home/Feeds if the Video or Reels tab becomes selected</string>
+    <string name="fb_block_fullscreen_reels">Block Fullscreen Reels</string>
+    <string name="fb_block_fullscreen_reels_desc">Exit fullscreen Facebook Reels players (fb_shorts / reels_viewer)</string>
+    <string name="fb_remove_home_shelves">Remove Homepage Reels Shelves</string>
+    <string name="fb_remove_home_shelves_desc">Filter "Reels and short videos" horizontal shelves in your feed</string>
+    <string name="fb_filter_non_friend_reels">Filter Non-Friend Suggested Reels</string>
+    <string name="fb_filter_non_friend_reels_desc">Target stranger posts carrying Follow, Join, or Suggested labels</string>
+    <string name="fb_allow_joined_communities">Allow Joined Community / Group Videos</string>
+    <string name="fb_allow_joined_communities_desc">Keep videos from groups you already joined unless strict filtering triggers</string>
+
+    <!-- Tuning Tab -->
+    <string name="section_nav_mask_style">Nav-Bar Mask Style</string>
+    <string name="mask_style_repurpose_pill">1-Tap Friends / Feeds Pill</string>
+    <string name="mask_style_repurpose_pill_desc">Replaces the Reels slot with a clean pill button ("Friends" on IG, "Feeds" on FB)</string>
+    <string name="mask_style_blank_dead_zone">Blank Dead Zone</string>
+    <string name="mask_style_blank_dead_zone_desc">Blends into the nav bar background and silently swallows taps</string>
+
+    <string name="section_inline_behavior">Inline Homepage Filter Behavior</string>
+    <string name="inline_action_auto_scroll">Auto-Scroll Past</string>
+    <string name="inline_action_auto_scroll_desc">Dispatch an upward swipe gesture to glide past matching cards</string>
+    <string name="inline_action_overlay_shield">Overlay Shield</string>
+    <string name="inline_action_overlay_shield_desc">Cover the card bounds with a non-touchable themed veil so you can scroll past</string>
+    <string name="inline_action_back_out">Back Out</string>
+    <string name="inline_action_back_out_desc">Trigger Android Back action when a blocked card appears</string>
+
+    <string name="section_keywords_timing">Trigger Keywords &amp; Cooldown</string>
+    <string name="keywords_label">Custom Trigger Keywords (comma-separated)</string>
+    <string name="keywords_helper">Matched case-insensitively against homepage cards and Reels shelves</string>
+    <string name="keywords_restore_defaults">Restore Defaults</string>
+    <string name="cooldown_label">Action Cooldown</string>
+    <string name="cooldown_value_ms">%1$d ms</string>
+    <string name="cooldown_range_hint">Debounce window between repeated gestures or exits (250–1500 ms)</string>
+
+    <!-- Live UI Debug Inspector -->
+    <string name="section_inspector">Live UI Debug Inspector</string>
+    <string name="inspector_toggle_title">Capture Live View Hierarchy</string>
+    <string name="inspector_toggle_desc">Saves visible View IDs, text, content descriptions, and selection flags every 1.5s</string>
+    <string name="inspector_refresh">Refresh</string>
+    <string name="inspector_clear">Clear</string>
+    <string name="inspector_empty_snapshot">No live snapshot captured yet.\nEnable the toggle above, open Instagram or Facebook, then return here and tap Refresh to inspect Meta\'s latest View IDs and labels.</string>
+
+    <!-- Overlay Strings -->
+    <string name="overlay_pill_friends">Friends</string>
+    <string name="overlay_pill_feeds">Feeds</string>
+    <string name="overlay_curtain_switching">Switching to Following…</string>
+    <string name="overlay_card_shield_title">ReelGuard Shielded</string>
+    <string name="shield_icon_cd">ReelGuard protection status</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "ReelGuard",
+  "description": "Local-only, zero-tracking Reels blocker and distraction-free feed companion for Instagram and Facebook.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
