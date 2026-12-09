@@ -31,7 +31,7 @@ data class FilterSettingsState(
     val igBlockFullscreenReels: Boolean = true,
     val igAllowReelsFromDms: Boolean = true,
     val igBlockNonFriendHomeReels: Boolean = true,
-    val igHideAllHomeReels: Boolean = false,
+    val igHideAllHomeReels: Boolean = true,
     val igBlockExploreTab: Boolean = true,
     // Facebook controls
     val fbMaskReelsTab: Boolean = true,
@@ -41,9 +41,9 @@ data class FilterSettingsState(
     val fbRemoveHomeReelsShelves: Boolean = true,
     val fbFilterNonFriendSuggestedReels: Boolean = true,
     val fbAllowJoinedCommunityVideos: Boolean = true,
-    // Behavior selectors
-    val navMaskStyle: NavMaskStyle = NavMaskStyle.REPURPOSE_PILL,
-    val inlineFilterAction: InlineFilterAction = InlineFilterAction.OVERLAY_SHIELD,
+    // Behavior selectors (stealth blank dead zone + fast auto-scroll past by default)
+    val navMaskStyle: NavMaskStyle = NavMaskStyle.BLANK_DEAD_ZONE,
+    val inlineFilterAction: InlineFilterAction = InlineFilterAction.AUTO_SCROLL_PAST,
     // Keywords & timing
     val customKeywords: String = FilterSettings.DEFAULT_KEYWORDS,
     val actionCooldownMs: Int = FilterSettings.DEFAULT_COOLDOWN_MS,
@@ -64,8 +64,31 @@ class FilterSettings(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private val _state = MutableStateFlow(readFromPrefs())
-    val state: StateFlow<FilterSettingsState> = _state.asStateFlow()
+    private val _state: MutableStateFlow<FilterSettingsState>
+    val state: StateFlow<FilterSettingsState>
+
+    init {
+        migrateIfNeeded()
+        _state = MutableStateFlow(readFromPrefs())
+        state = _state.asStateFlow()
+    }
+
+    /**
+     * One-time upgrade from schema v1 so existing installs automatically adopt
+     * the blank Reels-tab dead zone, Hide ALL Homepage Reels, and fast Auto-Scroll defaults.
+     */
+    private fun migrateIfNeeded() {
+        val version = prefs.getInt(KEY_PREFS_VERSION, 1)
+        if (version < CURRENT_PREFS_VERSION) {
+            prefs.edit()
+                .putInt(KEY_PREFS_VERSION, CURRENT_PREFS_VERSION)
+                .putString(KEY_NAV_MASK_STYLE, NavMaskStyle.BLANK_DEAD_ZONE.name)
+                .putString(KEY_INLINE_FILTER_ACTION, InlineFilterAction.AUTO_SCROLL_PAST.name)
+                .putBoolean(KEY_IG_HIDE_ALL_HOME_REELS, true)
+                .putInt(KEY_ACTION_COOLDOWN_MS, DEFAULT_COOLDOWN_MS)
+                .apply()
+        }
+    }
 
     fun refreshFromPrefs() {
         _state.value = readFromPrefs()
@@ -100,9 +123,9 @@ class FilterSettings(context: Context) {
     }
 
     private fun readFromPrefs(): FilterSettingsState {
-        val maskStyleName = prefs.getString(KEY_NAV_MASK_STYLE, NavMaskStyle.REPURPOSE_PILL.name)
+        val maskStyleName = prefs.getString(KEY_NAV_MASK_STYLE, NavMaskStyle.BLANK_DEAD_ZONE.name)
         val inlineActionName =
-            prefs.getString(KEY_INLINE_FILTER_ACTION, InlineFilterAction.OVERLAY_SHIELD.name)
+            prefs.getString(KEY_INLINE_FILTER_ACTION, InlineFilterAction.AUTO_SCROLL_PAST.name)
 
         return FilterSettingsState(
             masterProtectionEnabled = prefs.getBoolean(KEY_MASTER_ENABLED, true),
@@ -112,7 +135,7 @@ class FilterSettings(context: Context) {
             igBlockFullscreenReels = prefs.getBoolean(KEY_IG_BLOCK_FULLSCREEN_REELS, true),
             igAllowReelsFromDms = prefs.getBoolean(KEY_IG_ALLOW_REELS_FROM_DMS, true),
             igBlockNonFriendHomeReels = prefs.getBoolean(KEY_IG_BLOCK_NON_FRIEND_HOME_REELS, true),
-            igHideAllHomeReels = prefs.getBoolean(KEY_IG_HIDE_ALL_HOME_REELS, false),
+            igHideAllHomeReels = prefs.getBoolean(KEY_IG_HIDE_ALL_HOME_REELS, true),
             igBlockExploreTab = prefs.getBoolean(KEY_IG_BLOCK_EXPLORE_TAB, true),
             fbMaskReelsTab = prefs.getBoolean(KEY_FB_MASK_REELS_TAB, true),
             fbAutoPivotFeeds = prefs.getBoolean(KEY_FB_AUTO_PIVOT_FEEDS, true),
@@ -124,9 +147,9 @@ class FilterSettings(context: Context) {
             fbAllowJoinedCommunityVideos =
                 prefs.getBoolean(KEY_FB_ALLOW_JOINED_COMMUNITIES, true),
             navMaskStyle = runCatching { NavMaskStyle.valueOf(maskStyleName.orEmpty()) }
-                .getOrDefault(NavMaskStyle.REPURPOSE_PILL),
+                .getOrDefault(NavMaskStyle.BLANK_DEAD_ZONE),
             inlineFilterAction = runCatching { InlineFilterAction.valueOf(inlineActionName.orEmpty()) }
-                .getOrDefault(InlineFilterAction.OVERLAY_SHIELD),
+                .getOrDefault(InlineFilterAction.AUTO_SCROLL_PAST),
             customKeywords = prefs.getString(KEY_CUSTOM_KEYWORDS, DEFAULT_KEYWORDS)
                 ?: DEFAULT_KEYWORDS,
             actionCooldownMs = prefs.getInt(KEY_ACTION_COOLDOWN_MS, DEFAULT_COOLDOWN_MS)
@@ -139,6 +162,7 @@ class FilterSettings(context: Context) {
 
     private fun writeToPrefs(s: FilterSettingsState) {
         prefs.edit()
+            .putInt(KEY_PREFS_VERSION, CURRENT_PREFS_VERSION)
             .putBoolean(KEY_MASTER_ENABLED, s.masterProtectionEnabled)
             .putBoolean(KEY_IG_MASK_REELS_TAB, s.igMaskReelsTab)
             .putBoolean(KEY_IG_AUTO_PIVOT_FOLLOWING, s.igAutoPivotFollowing)
@@ -168,14 +192,16 @@ class FilterSettings(context: Context) {
     companion object {
         const val PREFS_NAME = "reelguard_filter_settings"
         const val DEFAULT_KEYWORDS =
-            "Suggested for you,Suggested reels,Reels and short videos,Sponsored"
+            "Suggested for you,Suggested reels,Reels and short videos,Watch more reels,Sponsored"
         const val MIN_COOLDOWN_MS = 250
         const val MAX_COOLDOWN_MS = 1500
-        const val DEFAULT_COOLDOWN_MS = 600
+        const val DEFAULT_COOLDOWN_MS = 350
         const val DM_GRACE_WINDOW_MS = 12_000L
         const val INSPECTOR_THROTTLE_MS = 1_500L
+        private const val CURRENT_PREFS_VERSION = 2
         private const val MAX_SNAPSHOT_CHARS = 8_000
 
+        private const val KEY_PREFS_VERSION = "prefs_schema_version"
         private const val KEY_MASTER_ENABLED = "master_enabled"
         private const val KEY_IG_MASK_REELS_TAB = "ig_mask_reels_tab"
         private const val KEY_IG_AUTO_PIVOT_FOLLOWING = "ig_auto_pivot_following"

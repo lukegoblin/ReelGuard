@@ -10,38 +10,115 @@ import java.util.Locale
 
 data class BlockedCardMatch(
     val bounds: Rect,
+    val visibleHeight: Int,
+    val isShelf: Boolean,
     val reason: String,
+    val scrollableAncestor: AccessibilityNodeInfo?,
 )
 
 /**
- * Bounded, null-safe AccessibilityNodeInfo inspection heuristics for Instagram & Facebook.
+ * High-speed AccessibilityNodeInfo heuristics for Instagram & Facebook.
+ *
+ * Uses native Binder findAccessibilityNodeInfosByViewId() fast paths first (< 1 ms)
+ * before falling back to bounded visible-node scanning, with strict guards against
+ * false positives on Stories, photo posts with music, Comments, and Profiles.
  */
 object NodeTreeHeuristics {
 
-    private const val MAX_TRAVERSAL_NODES = 340
+    private const val MAX_TRAVERSAL_NODES = 650
 
-    private val igFullscreenViewIds = listOf(
-        "clips_viewer_view_pager",
-        "reels_viewer_container",
-        "clips_video_container",
-        "clips_viewer_fragment",
+    private val igReelsTabExactIds = listOf(
+        "com.instagram.android:id/clips_tab",
+        "com.instagram.android:id/reels_tab",
     )
 
-    private val fbFullscreenViewIds = listOf(
-        "fb_shorts",
-        "reels_viewer",
-        "reels_viewer_container",
-        "fb_shorts_viewer",
+    private val igHomeTabExactIds = listOf(
+        "com.instagram.android:id/feed_tab",
     )
 
-    private val igDmViewIds = listOf(
-        "direct_inbox",
-        "thread_fragment",
-        "message_list",
-        "row_thread_composer",
-        "direct_thread",
-        "inbox_recycler_view",
+    private val igExploreTabExactIds = listOf(
+        "com.instagram.android:id/search_tab",
     )
+
+    private val igFullscreenExactIds = listOf(
+        "com.instagram.android:id/clips_viewer_view_pager",
+        "com.instagram.android:id/clips_video_container",
+        "com.instagram.android:id/reels_viewer_container",
+        "com.instagram.android:id/clips_swipe_refresh_container",
+        "com.instagram.android:id/clips_viewer_fragment",
+    )
+
+    private val igDmExactIds = listOf(
+        "com.instagram.android:id/direct_inbox",
+        "com.instagram.android:id/thread_fragment",
+        "com.instagram.android:id/message_list",
+        "com.instagram.android:id/row_thread_composer",
+        "com.instagram.android:id/direct_thread",
+        "com.instagram.android:id/inbox_recycler_view",
+    )
+
+    private val igModalOrStoryExactIds = listOf(
+        "com.instagram.android:id/reel_viewer_root",
+        "com.instagram.android:id/reel_viewer_image_view",
+        "com.instagram.android:id/reel_viewer_texture_view",
+        "com.instagram.android:id/story_viewer",
+        "com.instagram.android:id/layout_comment_thread",
+        "com.instagram.android:id/layout_comment_thread_edittext",
+        "com.instagram.android:id/bottom_sheet_container",
+        "com.instagram.android:id/direct_share_sheet",
+        "com.instagram.android:id/camera_root",
+        "com.instagram.android:id/gallery_grid",
+    )
+
+    private val fbFullscreenExactIds = listOf(
+        "com.facebook.katana:id/fb_shorts_viewer",
+        "com.facebook.katana:id/reels_viewer_container",
+        "com.facebook.katana:id/fb_shorts",
+        "com.facebook.lite:id/fb_shorts_viewer",
+    )
+
+    // Strict Reel/Clip IDs (excludes bare audio_icon so normal photo posts with music are safe)
+    private val definiteReelIdTokens = listOf(
+        "clips_media",
+        "clips_video",
+        "clips_author",
+        "clips_cta",
+        "clips_netego",
+        "clips_attribution",
+        "clips_icon",
+        "clips_badge",
+        "reel_feed",
+        "reels_tray",
+        "watch_more_reels",
+        "suggested_reels",
+        "fb_shorts_inline",
+    )
+
+    private val storyTrayIdTokens = listOf(
+        "reel_avatar",
+        "story_avatar",
+        "tray_list",
+        "stories_tray",
+        "tray_container",
+        "avatar_image_view",
+    )
+
+    private fun findFirstVisibleByIds(
+        root: AccessibilityNodeInfo?,
+        fullIds: List<String>,
+    ): AccessibilityNodeInfo? {
+        if (root == null) return null
+        for (fullId in fullIds) {
+            val matches = runCatching { root.findAccessibilityNodeInfosByViewId(fullId) }
+                .getOrNull() ?: continue
+            for (node in matches) {
+                if (node != null && node.isVisibleToUser) {
+                    return node
+                }
+            }
+        }
+        return null
+    }
 
     fun traverseVisible(
         root: AccessibilityNodeInfo?,
@@ -78,23 +155,53 @@ object NodeTreeHeuristics {
     }
 
     fun isOnInstagramDmScreen(root: AccessibilityNodeInfo?): Boolean {
+        if (findFirstVisibleByIds(root, igDmExactIds) != null) return true
         var found = false
         traverseVisible(root) { node ->
             val id = node.shortId()
-            if (igDmViewIds.any { id.contains(it) }) {
+            if (id.contains("direct_inbox") || id.contains("thread_fragment") ||
+                id.contains("row_thread_composer") || id.contains("direct_thread")
+            ) {
                 found = true
                 return@traverseVisible true
             }
             val label = node.labelLower()
-            if (label == "message…" || label == "message..." || label == "send message" ||
-                label == "chats" || label == "direct"
-            ) {
+            if (label == "message…" || label == "message..." || label == "send message") {
                 found = true
                 return@traverseVisible true
             }
             false
         }
         return found
+    }
+
+    /**
+     * Detects fullscreen Stories, Comments sheets, Share sheets, or Camera screens
+     * so ReelGuard never interferes with Stories or active dialogs.
+     */
+    fun isBlockingModalOrStoryOpen(
+        root: AccessibilityNodeInfo?,
+        platform: SocialPlatform,
+    ): Boolean {
+        if (platform == SocialPlatform.INSTAGRAM) {
+            if (findFirstVisibleByIds(root, igModalOrStoryExactIds) != null) return true
+        }
+        var open = false
+        traverseVisible(root) { node ->
+            val id = node.shortId()
+            if (id.contains("reel_viewer_root") ||
+                id.contains("story_viewer") ||
+                id.contains("comment_composer") ||
+                id.contains("layout_comment_thread") ||
+                id.contains("direct_share_sheet") ||
+                id.contains("camera_root")
+            ) {
+                open = true
+                return@traverseVisible true
+            }
+            false
+        }
+        return open
     }
 
     fun isOnInstagramFollowingFeed(root: AccessibilityNodeInfo?, screenHeight: Int): Boolean {
@@ -116,6 +223,29 @@ object NodeTreeHeuristics {
         return found
     }
 
+    fun hasNavBarVisible(
+        root: AccessibilityNodeInfo?,
+        platform: SocialPlatform,
+        screenHeight: Int,
+    ): Boolean {
+        if (platform == SocialPlatform.INSTAGRAM) {
+            val home = findFirstVisibleByIds(root, igHomeTabExactIds)
+            if (home != null) {
+                val r = Rect()
+                home.getBoundsInScreen(r)
+                if (r.width() > 0 && r.height() > 0 && r.top >= (screenHeight * 0.78f).toInt()) {
+                    return true
+                }
+            }
+        }
+        return findTabToClick(
+            root = root,
+            labels = listOf("home"),
+            idHints = listOf("feed_tab"),
+            screenHeight = screenHeight,
+        ) != null
+    }
+
     fun findReelsNavTabRect(
         root: AccessibilityNodeInfo?,
         platform: SocialPlatform,
@@ -123,14 +253,28 @@ object NodeTreeHeuristics {
         screenWidth: Int,
     ): Rect? {
         val topBarMaxY = (screenHeight * 0.24f).toInt()
-        val bottomBarMinY = (screenHeight * 0.80f).toInt()
-        var bestRect: Rect? = null
+        val bottomBarMinY = (screenHeight * 0.78f).toInt()
 
+        if (platform == SocialPlatform.INSTAGRAM) {
+            val fastNode = findFirstVisibleByIds(root, igReelsTabExactIds)
+            if (fastNode != null) {
+                val rect = Rect()
+                fastNode.getBoundsInScreen(rect)
+                if (rect.width() in 36..(screenWidth / 2) &&
+                    rect.height() in 36..260 &&
+                    (rect.top >= bottomBarMinY || rect.bottom <= topBarMaxY)
+                ) {
+                    return rect
+                }
+            }
+        }
+
+        var bestRect: Rect? = null
         traverseVisible(root) { node ->
             val rect = Rect()
             node.getBoundsInScreen(rect)
             val inNavBand = rect.top >= bottomBarMinY || rect.bottom <= topBarMaxY
-            val validSize = rect.width() in 48..(screenWidth / 2) && rect.height() in 40..240
+            val validSize = rect.width() in 36..(screenWidth / 2) && rect.height() in 36..260
             if (!inNavBand || !validSize) return@traverseVisible false
 
             val id = node.shortId()
@@ -143,7 +287,8 @@ object NodeTreeHeuristics {
                         id.contains("reels_tab") ||
                         desc == "reels" ||
                         txt == "reels" ||
-                        desc.startsWith("reels, tab")
+                        desc.startsWith("reels, tab") ||
+                        desc.startsWith("reels tab")
                 }
 
                 SocialPlatform.FACEBOOK -> {
@@ -173,8 +318,16 @@ object NodeTreeHeuristics {
         platform: SocialPlatform,
         screenHeight: Int,
     ): Boolean {
+        if (platform == SocialPlatform.INSTAGRAM) {
+            val fastHome = findFirstVisibleByIds(root, igHomeTabExactIds)
+            if (fastHome != null) {
+                val desc = fastHome.contentDescription?.toString()?.lowercase(Locale.US).orEmpty()
+                return fastHome.isSelected || desc.contains("selected")
+            }
+        }
+
         val topBarMaxY = (screenHeight * 0.24f).toInt()
-        val bottomBarMinY = (screenHeight * 0.80f).toInt()
+        val bottomBarMinY = (screenHeight * 0.78f).toInt()
         var selected = false
 
         traverseVisible(root) { node ->
@@ -187,7 +340,12 @@ object NodeTreeHeuristics {
 
             val isHomeNode = when (platform) {
                 SocialPlatform.INSTAGRAM -> id.contains("feed_tab") || desc == "home" || txt == "home"
-                SocialPlatform.FACEBOOK -> id.contains("feed_tab") || desc == "home" || desc.startsWith("home, tab") || txt == "home"
+                SocialPlatform.FACEBOOK -> {
+                    id.contains("feed_tab") || id.contains("feeds_tab") ||
+                        desc == "home" || desc.startsWith("home, tab") ||
+                        desc == "feeds" || desc.startsWith("feeds, tab") ||
+                        txt == "home" || txt == "feeds"
+                }
             }
 
             if (isHomeNode && (node.isSelected || desc.contains("selected"))) {
@@ -205,8 +363,36 @@ object NodeTreeHeuristics {
         settings: FilterSettingsState,
         screenHeight: Int,
     ): String? {
+        when (platform) {
+            SocialPlatform.INSTAGRAM -> {
+                if (settings.igBlockFullscreenReels) {
+                    val fs = findFirstVisibleByIds(root, igFullscreenExactIds)
+                    if (fs != null) return "Fullscreen Instagram Reels (${fs.shortId()})"
+                }
+                if (settings.igSafetyNetBlockReelsTab) {
+                    val reelsTab = findFirstVisibleByIds(root, igReelsTabExactIds)
+                    if (reelsTab != null && reelsTab.isSelected) {
+                        return "Instagram Reels tab selected"
+                    }
+                }
+                if (settings.igBlockExploreTab) {
+                    val exploreTab = findFirstVisibleByIds(root, igExploreTabExactIds)
+                    if (exploreTab != null && exploreTab.isSelected) {
+                        return "Instagram Explore tab selected"
+                    }
+                }
+            }
+
+            SocialPlatform.FACEBOOK -> {
+                if (settings.fbBlockFullscreenReels) {
+                    val fs = findFirstVisibleByIds(root, fbFullscreenExactIds)
+                    if (fs != null) return "Fullscreen Facebook Reels (${fs.shortId()})"
+                }
+            }
+        }
+
         val topBarMaxY = (screenHeight * 0.24f).toInt()
-        val bottomBarMinY = (screenHeight * 0.80f).toInt()
+        val bottomBarMinY = (screenHeight * 0.78f).toInt()
         var reason: String? = null
 
         traverseVisible(root) { node ->
@@ -217,7 +403,8 @@ object NodeTreeHeuristics {
             when (platform) {
                 SocialPlatform.INSTAGRAM -> {
                     if (settings.igBlockFullscreenReels &&
-                        igFullscreenViewIds.any { id.contains(it) }
+                        (id.contains("clips_viewer") || id.contains("reels_viewer") ||
+                            id.contains("clips_video_container"))
                     ) {
                         reason = "Fullscreen Instagram Reels ($id)"
                         return@traverseVisible true
@@ -232,7 +419,8 @@ object NodeTreeHeuristics {
                             reason = "Instagram Reels tab selected"
                             return@traverseVisible true
                         }
-                        val isExploreTab = id.contains("search_tab") || desc == "search and explore" || desc == "explore"
+                        val isExploreTab = id.contains("search_tab") ||
+                            desc == "search and explore" || desc == "explore"
                         if (settings.igBlockExploreTab && isExploreTab && node.isSelected) {
                             reason = "Instagram Explore tab selected"
                             return@traverseVisible true
@@ -242,7 +430,7 @@ object NodeTreeHeuristics {
 
                 SocialPlatform.FACEBOOK -> {
                     if (settings.fbBlockFullscreenReels &&
-                        fbFullscreenViewIds.any { id.contains(it) }
+                        (id.contains("fb_shorts") || id.contains("reels_viewer"))
                     ) {
                         reason = "Fullscreen Facebook Reels ($id)"
                         return@traverseVisible true
@@ -272,6 +460,16 @@ object NodeTreeHeuristics {
         screenWidth: Int,
         screenHeight: Int,
     ): AccessibilityNodeInfo? {
+        val fastLogo = findFirstVisibleByIds(
+            root,
+            listOf(
+                "com.instagram.android:id/title_logo",
+                "com.instagram.android:id/action_bar_title",
+                "com.instagram.android:id/feed_title",
+            ),
+        )
+        if (fastLogo != null) return findClickableAncestor(fastLogo) ?: fastLogo
+
         val maxY = (screenHeight * 0.16f).toInt().coerceAtLeast(180)
         val maxX = (screenWidth * 0.65f).toInt()
         var found: AccessibilityNodeInfo? = null
@@ -296,12 +494,41 @@ object NodeTreeHeuristics {
         return found
     }
 
-    fun findFollowingDropdownOption(root: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+    /**
+     * Strictly constrains the "Following" dropdown option to the top-left popup region
+     * so we can never accidentally click a "Following" button on a feed card or profile.
+     */
+    fun findFollowingDropdownOption(
+        root: AccessibilityNodeInfo?,
+        screenWidth: Int,
+        screenHeight: Int,
+    ): AccessibilityNodeInfo? {
+        val minY = (screenHeight * 0.04f).toInt()
+        val maxY = (screenHeight * 0.44f).toInt()
+        val maxX = (screenWidth * 0.65f).toInt()
+
+        fun isInDropdownZone(node: AccessibilityNodeInfo): Boolean {
+            val r = Rect()
+            node.getBoundsInScreen(r)
+            return r.top in minY..maxY && r.left <= maxX && r.height() in 24..220
+        }
+
+        val textMatches = runCatching { root?.findAccessibilityNodeInfosByText("Following") }
+            .getOrNull().orEmpty()
+        for (node in textMatches) {
+            if (node != null && node.isVisibleToUser &&
+                node.text?.toString()?.trim().equals("Following", ignoreCase = true) &&
+                isInDropdownZone(node)
+            ) {
+                return findClickableAncestor(node) ?: node
+            }
+        }
+
         var found: AccessibilityNodeInfo? = null
         traverseVisible(root) { node ->
             val txt = node.text?.toString()?.trim()?.lowercase(Locale.US).orEmpty()
             val desc = node.contentDescription?.toString()?.trim()?.lowercase(Locale.US).orEmpty()
-            if (txt == "following" || desc == "following") {
+            if ((txt == "following" || desc == "following") && isInDropdownZone(node)) {
                 found = findClickableAncestor(node) ?: node
                 return@traverseVisible true
             }
@@ -316,6 +543,11 @@ object NodeTreeHeuristics {
         idHints: List<String>,
         screenHeight: Int,
     ): AccessibilityNodeInfo? {
+        if (idHints.contains("feed_tab")) {
+            val fast = findFirstVisibleByIds(root, igHomeTabExactIds)
+            if (fast != null) return findClickableAncestor(fast) ?: fast
+        }
+
         val topBarMaxY = (screenHeight * 0.25f).toInt()
         val bottomBarMinY = (screenHeight * 0.78f).toInt()
         var found: AccessibilityNodeInfo? = null
@@ -351,8 +583,10 @@ object NodeTreeHeuristics {
         screenWidth: Int,
     ): BlockedCardMatch? {
         val keywords = settings.parsedKeywords().map { it.lowercase(Locale.US) }
-        val minCardTop = (screenHeight * 0.08f).toInt()
-        val maxCardBottom = (screenHeight * 0.90f).toInt()
+        val topFeedSafeY = (screenHeight * 0.12f).toInt()
+        val bottomNavY = (screenHeight * 0.88f).toInt()
+        val storiesMaxY = (screenHeight * 0.26f).toInt()
+
         var match: BlockedCardMatch? = null
 
         traverseVisible(root) { node ->
@@ -360,66 +594,93 @@ object NodeTreeHeuristics {
             val label = node.labelLower()
             if (id.isEmpty() && label.isEmpty()) return@traverseVisible false
 
+            if (storyTrayIdTokens.any { id.contains(it) }) return@traverseVisible false
+
+            val nodeRect = Rect()
+            node.getBoundsInScreen(nodeRect)
+            if (nodeRect.bottom <= topFeedSafeY || nodeRect.top >= bottomNavY) {
+                return@traverseVisible false
+            }
+
             val isShelf = label.contains("reels and short videos") ||
                 label.contains("suggested reels") ||
+                label.contains("watch more reels") ||
                 id.contains("reels_tray") ||
-                id.contains("clips_netego")
+                id.contains("clips_netego") ||
+                id.contains("suggested_reels")
 
-            val isInlineReel = id.contains("clips_media") ||
-                id.contains("reel_feed") ||
-                id.contains("fb_shorts_inline") ||
+            val isDefiniteReel = definiteReelIdTokens.any { id.contains(it) } ||
                 label.contains("reel by") ||
-                label.contains("watch reel")
+                label.contains("reel from") ||
+                label.contains("watch reel") ||
+                label.contains("watch more reels") ||
+                (label == "reels" && nodeRect.top > storiesMaxY)
 
             val matchedKeyword = keywords.firstOrNull { kw -> label.contains(kw) }
 
-            if (!isShelf && !isInlineReel && matchedKeyword == null) {
+            if (!isShelf && !isDefiniteReel && matchedKeyword == null) {
                 return@traverseVisible false
             }
 
             val container = climbToFeedCard(node, screenHeight, screenWidth) ?: return@traverseVisible false
             val bounds = Rect()
             container.getBoundsInScreen(bounds)
-            if (bounds.height() < 140 || bounds.bottom <= minCardTop || bounds.top >= maxCardBottom) {
+
+            if (bounds.height() < 200 || bounds.bottom <= storiesMaxY || bounds.top >= bottomNavY) {
                 return@traverseVisible false
             }
 
-            val cardSignals = inspectCardSignals(container)
+            // Compute actual visible height within the active feed viewport
+            val visibleTop = bounds.top.coerceAtLeast(topFeedSafeY)
+            val visibleBottom = bounds.bottom.coerceAtMost(bottomNavY)
+            val visibleHeight = (visibleBottom - visibleTop).coerceAtLeast(0)
+            if (visibleHeight < 200) return@traverseVisible false
+
+            val scrollable = findScrollableAncestor(container)
 
             when (platform) {
                 SocialPlatform.INSTAGRAM -> {
-                    if (settings.igHideAllHomeReels && (isInlineReel || isShelf)) {
-                        match = BlockedCardMatch(bounds, "Strict: Homepage Reel")
+                    if (settings.igHideAllHomeReels && (isDefiniteReel || isShelf || matchedKeyword != null)) {
+                        val reason = when {
+                            isShelf -> "Reels shelf"
+                            matchedKeyword != null -> "Keyword: $matchedKeyword"
+                            else -> "Homepage Reel"
+                        }
+                        match = BlockedCardMatch(bounds, visibleHeight, isShelf, reason, scrollable)
                         return@traverseVisible true
                     }
+
                     if (settings.igBlockNonFriendHomeReels &&
-                        (isInlineReel || isShelf || matchedKeyword != null) &&
-                        (cardSignals.hasFollowOrJoin || cardSignals.hasSuggestedBanner || matchedKeyword != null)
+                        (isDefiniteReel || isShelf || matchedKeyword != null)
                     ) {
-                        val reason = matchedKeyword?.let { "Keyword: $it" } ?: "Non-friend IG Reel"
-                        match = BlockedCardMatch(bounds, reason)
-                        return@traverseVisible true
+                        val signals = inspectCardSignals(container)
+                        if (signals.hasFollowOrJoin || signals.hasSuggestedBanner || matchedKeyword != null) {
+                            val reason = matchedKeyword?.let { "Keyword: $it" } ?: "Non-friend Reel"
+                            match = BlockedCardMatch(bounds, visibleHeight, isShelf, reason, scrollable)
+                            return@traverseVisible true
+                        }
                     }
                 }
 
                 SocialPlatform.FACEBOOK -> {
                     if (settings.fbRemoveHomeReelsShelves && isShelf) {
-                        match = BlockedCardMatch(bounds, "Facebook Reels shelf")
+                        match = BlockedCardMatch(bounds, visibleHeight, true, "Facebook Reels shelf", scrollable)
                         return@traverseVisible true
                     }
-                    if (settings.fbFilterNonFriendSuggestedReels &&
-                        (cardSignals.hasFollowOrJoin || cardSignals.hasSuggestedBanner || matchedKeyword != null)
-                    ) {
-                        if (settings.fbAllowJoinedCommunityVideos &&
-                            cardSignals.looksLikeJoinedGroup &&
-                            !cardSignals.hasFollowOrJoin &&
-                            matchedKeyword == null
-                        ) {
-                            return@traverseVisible false
+                    if (settings.fbFilterNonFriendSuggestedReels) {
+                        val signals = inspectCardSignals(container)
+                        if (signals.hasFollowOrJoin || signals.hasSuggestedBanner || matchedKeyword != null) {
+                            if (settings.fbAllowJoinedCommunityVideos &&
+                                signals.looksLikeJoinedGroup &&
+                                !signals.hasFollowOrJoin &&
+                                matchedKeyword == null
+                            ) {
+                                return@traverseVisible false
+                            }
+                            val reason = matchedKeyword?.let { "Keyword: $it" } ?: "Suggested card"
+                            match = BlockedCardMatch(bounds, visibleHeight, isShelf, reason, scrollable)
+                            return@traverseVisible true
                         }
-                        val reason = matchedKeyword?.let { "Keyword: $it" } ?: "Suggested FB card"
-                        match = BlockedCardMatch(bounds, reason)
-                        return@traverseVisible true
                     }
                 }
             }
@@ -470,18 +731,36 @@ object NodeTreeHeuristics {
         var current: AccessibilityNodeInfo? = start
         var best: AccessibilityNodeInfo? = null
         var steps = 0
-        while (current != null && steps < 8) {
+        val minWidth = (screenWidth * 0.72f).toInt()
+        val maxHeight = (screenHeight * 0.97f).toInt()
+
+        while (current != null && steps < 10) {
+            val cls = current.className?.toString().orEmpty()
+            if (current.isScrollable &&
+                (cls.contains("RecyclerView") || cls.contains("ListView") || cls.contains("ScrollView"))
+            ) {
+                break
+            }
             val r = Rect()
             current.getBoundsInScreen(r)
-            if (r.width() >= (screenWidth * 0.72f) &&
-                r.height() in 160..(screenHeight * 0.85f).toInt()
-            ) {
+            if (r.width() >= minWidth && r.height() in 200..maxHeight) {
                 best = current
             }
             current = current.parent
             steps++
         }
         return best
+    }
+
+    private fun findScrollableAncestor(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var current: AccessibilityNodeInfo? = node.parent
+        var depth = 0
+        while (current != null && depth < 6) {
+            if (current.isScrollable) return current
+            current = current.parent
+            depth++
+        }
+        return null
     }
 
     private fun findClickableAncestor(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
@@ -505,7 +784,7 @@ object NodeTreeHeuristics {
         sb.appendLine("----------------------------------------")
         var lineCount = 0
         traverseVisible(root) { node ->
-            if (lineCount >= 28) return@traverseVisible true
+            if (lineCount >= 32) return@traverseVisible true
             val id = node.shortId()
             val txt = node.text?.toString()?.replace('\n', ' ')?.trim().orEmpty().take(36)
             val desc = node.contentDescription?.toString()?.replace('\n', ' ')?.trim().orEmpty().take(36)

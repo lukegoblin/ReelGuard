@@ -43,15 +43,26 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun `default settings use blank dead zone auto scroll and hide all home reels`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val freshStore = FilterSettings(context)
+        val defaults = freshStore.state.value
+        assertEquals(NavMaskStyle.BLANK_DEAD_ZONE, defaults.navMaskStyle)
+        assertEquals(InlineFilterAction.AUTO_SCROLL_PAST, defaults.inlineFilterAction)
+        assertEquals(true, defaults.igHideAllHomeReels)
+        assertEquals(350, defaults.actionCooldownMs)
+    }
+
+    @Test
     fun `filter settings persist flags enums keywords and cooldown`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = FilterSettings(context)
         store.update {
             it.copy(
                 actionCooldownMs = 950,
-                igHideAllHomeReels = true,
-                navMaskStyle = NavMaskStyle.BLANK_DEAD_ZONE,
-                inlineFilterAction = InlineFilterAction.AUTO_SCROLL_PAST,
+                igHideAllHomeReels = false,
+                navMaskStyle = NavMaskStyle.REPURPOSE_PILL,
+                inlineFilterAction = InlineFilterAction.OVERLAY_SHIELD,
                 customKeywords = "Suggested for you,Custom tag",
             )
         }
@@ -59,9 +70,9 @@ class ExampleRobolectricTest {
 
         val reloaded = FilterSettings(context)
         assertEquals(950, reloaded.state.value.actionCooldownMs)
-        assertEquals(true, reloaded.state.value.igHideAllHomeReels)
-        assertEquals(NavMaskStyle.BLANK_DEAD_ZONE, reloaded.state.value.navMaskStyle)
-        assertEquals(InlineFilterAction.AUTO_SCROLL_PAST, reloaded.state.value.inlineFilterAction)
+        assertEquals(false, reloaded.state.value.igHideAllHomeReels)
+        assertEquals(NavMaskStyle.REPURPOSE_PILL, reloaded.state.value.navMaskStyle)
+        assertEquals(InlineFilterAction.OVERLAY_SHIELD, reloaded.state.value.inlineFilterAction)
         assertEquals(listOf("Suggested for you", "Custom tag"), reloaded.state.value.parsedKeywords())
         assertEquals(4, reloaded.state.value.blockedCount)
     }

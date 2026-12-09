@@ -67,6 +67,29 @@ class ReelGuardViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun applyPreset(preset: ProtectionPreset) {
         when (preset) {
+            ProtectionPreset.STRICT_ZERO -> filterSettings.update {
+                it.copy(
+                    masterProtectionEnabled = true,
+                    igMaskReelsTab = true,
+                    igAutoPivotFollowing = true,
+                    igSafetyNetBlockReelsTab = true,
+                    igBlockFullscreenReels = true,
+                    igAllowReelsFromDms = true,
+                    igBlockNonFriendHomeReels = true,
+                    igHideAllHomeReels = true,
+                    igBlockExploreTab = true,
+                    fbMaskReelsTab = true,
+                    fbAutoPivotFeeds = true,
+                    fbSafetyNetBlockReelsTab = true,
+                    fbBlockFullscreenReels = true,
+                    fbRemoveHomeReelsShelves = true,
+                    fbFilterNonFriendSuggestedReels = true,
+                    fbAllowJoinedCommunityVideos = true,
+                    navMaskStyle = NavMaskStyle.BLANK_DEAD_ZONE,
+                    inlineFilterAction = InlineFilterAction.AUTO_SCROLL_PAST,
+                )
+            }
+
             ProtectionPreset.FRIEND_SAFE -> filterSettings.update {
                 it.copy(
                     masterProtectionEnabled = true,
@@ -85,27 +108,8 @@ class ReelGuardViewModel(application: Application) : AndroidViewModel(applicatio
                     fbRemoveHomeReelsShelves = true,
                     fbFilterNonFriendSuggestedReels = true,
                     fbAllowJoinedCommunityVideos = true,
-                )
-            }
-
-            ProtectionPreset.STRICT_ZERO -> filterSettings.update {
-                it.copy(
-                    masterProtectionEnabled = true,
-                    igMaskReelsTab = true,
-                    igAutoPivotFollowing = true,
-                    igSafetyNetBlockReelsTab = true,
-                    igBlockFullscreenReels = true,
-                    igAllowReelsFromDms = false,
-                    igBlockNonFriendHomeReels = true,
-                    igHideAllHomeReels = true,
-                    igBlockExploreTab = true,
-                    fbMaskReelsTab = true,
-                    fbAutoPivotFeeds = true,
-                    fbSafetyNetBlockReelsTab = true,
-                    fbBlockFullscreenReels = true,
-                    fbRemoveHomeReelsShelves = true,
-                    fbFilterNonFriendSuggestedReels = true,
-                    fbAllowJoinedCommunityVideos = false,
+                    navMaskStyle = NavMaskStyle.BLANK_DEAD_ZONE,
+                    inlineFilterAction = InlineFilterAction.AUTO_SCROLL_PAST,
                 )
             }
 
@@ -127,20 +131,20 @@ class ReelGuardViewModel(application: Application) : AndroidViewModel(applicatio
                     fbRemoveHomeReelsShelves = false,
                     fbFilterNonFriendSuggestedReels = false,
                     fbAllowJoinedCommunityVideos = true,
+                    navMaskStyle = NavMaskStyle.BLANK_DEAD_ZONE,
                 )
             }
         }
     }
 
     fun detectActivePreset(s: FilterSettingsState): ProtectionPreset? = when {
-        s.igHideAllHomeReels && !s.igAllowReelsFromDms && !s.fbAllowJoinedCommunityVideos ->
+        s.igHideAllHomeReels && s.igBlockFullscreenReels && s.igMaskReelsTab ->
             ProtectionPreset.STRICT_ZERO
 
         !s.igBlockFullscreenReels && !s.igBlockNonFriendHomeReels && !s.fbRemoveHomeReelsShelves ->
             ProtectionPreset.LIGHT_GUARD
 
-        s.igMaskReelsTab && s.igBlockNonFriendHomeReels && !s.igHideAllHomeReels &&
-            s.igAllowReelsFromDms && s.fbAllowJoinedCommunityVideos ->
+        s.igMaskReelsTab && s.igBlockNonFriendHomeReels && !s.igHideAllHomeReels ->
             ProtectionPreset.FRIEND_SAFE
 
         else -> null

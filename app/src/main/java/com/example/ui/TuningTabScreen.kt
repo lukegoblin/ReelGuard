@@ -1,7 +1,12 @@
 package com.example.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Layers
@@ -40,6 +46,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -270,6 +277,7 @@ fun TuningTabScreen(
                         accentColor = AmberAccent,
                     )
 
+                    val context = LocalContext.current
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -301,6 +309,35 @@ fun TuningTabScreen(
                             }
 
                             OutlinedButton(
+                                onClick = {
+                                    val text = settings.latestInspectorSnapshot
+                                    if (text.isNotBlank()) {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                                            as? ClipboardManager
+                                        clipboard?.setPrimaryClip(
+                                            ClipData.newPlainText("ReelGuard Inspector", text),
+                                        )
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.inspector_copied),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }
+                                },
+                                enabled = settings.latestInspectorSnapshot.isNotBlank(),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("inspector_copy_button"),
+                                shape = MaterialTheme.shapes.small,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = stringResource(R.string.inspector_copy),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+
+                            OutlinedButton(
                                 onClick = viewModel::clearInspectorSnapshot,
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
@@ -318,6 +355,7 @@ fun TuningTabScreen(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 110.dp, max = 300.dp)
                                 .testTag("inspector_snapshot_viewer"),
                             shape = MaterialTheme.shapes.small,
                             color = MaterialTheme.colorScheme.background,
@@ -326,6 +364,7 @@ fun TuningTabScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState())
                                     .horizontalScroll(rememberScrollState())
                                     .padding(14.dp),
                             ) {

@@ -56,6 +56,7 @@ fun ShieldTabScreen(
     onResetCounter: () -> Unit,
     onApplyPreset: (ProtectionPreset) -> Unit,
     onJumpToTuning: () -> Unit,
+    onJumpToInstagramRules: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -95,26 +96,26 @@ fun ShieldTabScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         PresetOptionCard(
-                            title = stringResource(R.string.preset_friend_safe_title),
-                            description = stringResource(R.string.preset_friend_safe_desc),
-                            selected = activePreset == ProtectionPreset.FRIEND_SAFE,
-                            accentColor = EmeraldPrimary,
-                            onClick = { onApplyPreset(ProtectionPreset.FRIEND_SAFE) },
-                            testTag = "preset_friend_safe_card",
-                        )
-                        PresetOptionCard(
                             title = stringResource(R.string.preset_strict_title),
                             description = stringResource(R.string.preset_strict_desc),
                             selected = activePreset == ProtectionPreset.STRICT_ZERO,
-                            accentColor = CoralTertiary,
+                            accentColor = EmeraldPrimary,
                             onClick = { onApplyPreset(ProtectionPreset.STRICT_ZERO) },
                             testTag = "preset_strict_zero_card",
+                        )
+                        PresetOptionCard(
+                            title = stringResource(R.string.preset_friend_safe_title),
+                            description = stringResource(R.string.preset_friend_safe_desc),
+                            selected = activePreset == ProtectionPreset.FRIEND_SAFE,
+                            accentColor = CobaltSecondary,
+                            onClick = { onApplyPreset(ProtectionPreset.FRIEND_SAFE) },
+                            testTag = "preset_friend_safe_card",
                         )
                         PresetOptionCard(
                             title = stringResource(R.string.preset_light_title),
                             description = stringResource(R.string.preset_light_desc),
                             selected = activePreset == ProtectionPreset.LIGHT_GUARD,
-                            accentColor = CobaltSecondary,
+                            accentColor = AmberAccent,
                             onClick = { onApplyPreset(ProtectionPreset.LIGHT_GUARD) },
                             testTag = "preset_light_guard_card",
                         )
@@ -201,7 +202,7 @@ fun ShieldTabScreen(
                                 },
                             ),
                             accent = AmberAccent,
-                            onClick = onJumpToTuning,
+                            onClick = onJumpToInstagramRules,
                             modifier = Modifier.weight(1f),
                         )
                     }

@@ -51,6 +51,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.SocialPlatform
 import com.example.ui.AppTab
 import com.example.ui.ReelGuardViewModel
 import com.example.ui.RulesTabScreen
@@ -310,6 +311,10 @@ fun ReelGuardApp(
                         onResetCounter = viewModel::resetBlockedCounter,
                         onApplyPreset = viewModel::applyPreset,
                         onJumpToTuning = { viewModel.selectTab(AppTab.TUNING) },
+                        onJumpToInstagramRules = {
+                            viewModel.selectRulesPlatform(SocialPlatform.INSTAGRAM)
+                            viewModel.selectTab(AppTab.RULES)
+                        },
                         modifier = Modifier.weight(1f),
                     )
 
